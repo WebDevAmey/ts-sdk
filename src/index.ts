@@ -1,0 +1,126 @@
+import { HTTPClient }
+    from "./client/http"
+
+import {
+    authenticate
+} from "./auth/authenticate"
+
+import {
+    verifyJWT
+} from "./jwt/verify"
+
+import {
+    createIdentity
+} from "./did/create"
+import {
+    registerOperator
+} from "./operator/register"
+
+import {
+    getVerificationInstructions,
+    confirmOperatorVerification
+} from "./operator/verify"
+
+import {
+    registerAgent
+} from "./agent/register"
+
+import {
+    resolveAgent
+} from "./agent/resolve"
+export interface Auth4AgentOptions {
+    server: string
+}
+
+export class Auth4Agent {
+
+    public client: HTTPClient
+
+    constructor(
+        options: Auth4AgentOptions
+    ) {
+
+        this.client =
+            new HTTPClient({
+                baseURL:
+                    options.server
+            })
+    }
+
+    identity = {
+        create: createIdentity
+    }
+
+    authenticate = (
+        input: Parameters<
+            typeof authenticate
+        >[1]
+    ) =>
+        authenticate(
+            this.client,
+            input
+        )
+
+    verify = (
+        token: string
+    ) =>
+        verifyJWT(
+            this.client,
+            token
+        )
+    operator = {
+
+        register: (
+            input: Parameters<
+                typeof registerOperator
+            >[1]
+        ) =>
+            registerOperator(
+                this.client,
+                input
+            ),
+
+        verification: {
+
+            instructions: (
+                operatorId: string
+            ) =>
+                getVerificationInstructions(
+                    this.client,
+                    operatorId
+                ),
+
+            confirm: (
+                operatorId: string
+            ) =>
+                confirmOperatorVerification(
+                    this.client,
+                    operatorId
+                )
+        }
+    }
+    agent = {
+
+        register: (
+            input: Parameters<
+                typeof registerAgent
+            >[1]
+        ) =>
+            registerAgent(
+                this.client,
+                input
+            ),
+
+        resolve: (
+            did: string
+        ) =>
+            resolveAgent(
+                this.client,
+                did
+            )
+    }
+}
+
+export * from "./types/did"
+export * from "./types/jwk"
+export * from "./types/jwt"
