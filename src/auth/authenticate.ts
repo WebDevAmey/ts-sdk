@@ -1,7 +1,12 @@
-import type {
-  KeyLike
-} from "jose"
+import {
+  DIDSchema,
+  AudienceSchema,
+  ScopeSchema
+} from "../validation/schemas"
 
+import {
+  assertValid
+} from "../validation/assert"
 import {
   getChallenge
 } from "./challenge"
@@ -15,12 +20,12 @@ import {
 } from "./token"
 
 import { HTTPClient }
-from "../client/http"
+  from "../client/http"
 
 export interface AuthenticateInput {
   did: string
 
-seed: Uint8Array
+  seed: Uint8Array
   scope: string
   audience: string
 
@@ -31,19 +36,32 @@ export async function authenticate(
   client: HTTPClient,
   input: AuthenticateInput
 ) {
+  assertValid(
+    DIDSchema,
+    input.did
+  )
 
+  assertValid(
+    ScopeSchema,
+    input.scope
+  )
+
+  assertValid(
+    AudienceSchema,
+    input.audience
+  )
   const challenge =
     await getChallenge(
       client,
       input.did
     )
 
-const signature =
-  await signChallenge(
-    challenge.challenge,
-    challenge.nonce,
-    input.seed
-  )
+  const signature =
+    await signChallenge(
+      challenge.challenge,
+      challenge.nonce,
+      input.seed
+    )
 
   return exchangeToken(
     client,

@@ -2,7 +2,13 @@ import {
   decodeProtectedHeader,
   jwtVerify
 } from "jose"
+import {
+  JWTSchema
+} from "../validation/schemas"
 
+import {
+  assertValid
+} from "../validation/assert"
 import { HTTPClient }
 from "../client/http"
 
@@ -19,6 +25,10 @@ export async function verifyJWT(
   token: string
 ) {
 
+  assertValid(
+    JWTSchema,
+    token
+  )
   const header =
     decodeProtectedHeader(
       token

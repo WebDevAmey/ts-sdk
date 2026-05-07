@@ -35,6 +35,13 @@ import {
 import {
     resolveOperator
 } from "./operator/resolve"
+import {
+    URLSchema
+} from "./validation/schemas"
+
+import {
+    assertValid
+} from "./validation/assert"
 
 export interface Auth4AgentOptions {
     server: string
@@ -47,7 +54,10 @@ export class Auth4Agent {
     constructor(
         options: Auth4AgentOptions
     ) {
-
+        assertValid(
+            URLSchema,
+            options.server
+        )
         this.client =
             new HTTPClient({
                 baseURL:

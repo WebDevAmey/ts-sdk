@@ -3,7 +3,7 @@ import type {
 } from "../types/did"
 
 import { HTTPClient }
-from "../client/http"
+  from "../client/http"
 
 export interface RegisterOperatorInput {
 
@@ -34,7 +34,14 @@ export async function registerOperator(
   client: HTTPClient,
   input: RegisterOperatorInput
 ): Promise<RegisterOperatorResponse> {
+  if (
+    input.domain.trim() === ""
+  ) {
 
+    throw new Error(
+      "domain required"
+    )
+  }
   return client.post(
     "/v1/operators",
     {
