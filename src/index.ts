@@ -157,3 +157,8 @@ export class Auth4Agent {
 export * from "./types/did"
 export * from "./types/jwk"
 export * from "./types/jwt"
+export * from "./errors/base"
+export * from "./errors/protocol"
+export * from "./errors/verification"
+export * from "./errors/authorization"
+export * from "./errors/transport"
