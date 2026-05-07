@@ -1,4 +1,4 @@
-![Banner](./images/Banner.svg)
+![Banner](https://raw.githubusercontent.com/atharvaarbat/ts-sdk/refs/heads/main/images/Banner.svg)
 # @auth4agents/ts-sdk
 
 TypeScript SDK for the Auth4Agents protocol.

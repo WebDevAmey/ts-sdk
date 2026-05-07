@@ -1,4 +1,6 @@
 tests/
 fixtures/
+src/
 *.log
-PRD.md
+*.tsbuildinfo
+.env
