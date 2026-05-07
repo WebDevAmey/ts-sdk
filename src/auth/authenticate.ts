@@ -31,11 +31,18 @@ export interface AuthenticateInput {
 
   ttl?: string
 }
+export interface AuthenticateResponse {
 
+  token: string
+
+  token_type: string
+
+  expires_at: string
+}
 export async function authenticate(
   client: HTTPClient,
   input: AuthenticateInput
-) {
+): Promise<AuthenticateResponse> {
   assertValid(
     DIDSchema,
     input.did

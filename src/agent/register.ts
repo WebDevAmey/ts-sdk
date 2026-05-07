@@ -11,7 +11,24 @@ export interface RegisterAgentInput {
 
   identity: DIDIdentity
 }
+export interface RegisterAgentResponse {
 
+  id: string
+
+  operator_id: string
+
+  did: string
+
+  agent_public_key: string
+
+  status: string
+
+  created_at: string
+
+  updated_at: string
+
+  allowed_scopes: string[]
+}
 function toBase64(
   input: Uint8Array
 ): string {
@@ -24,7 +41,7 @@ function toBase64(
 export async function registerAgent(
   client: HTTPClient,
   input: RegisterAgentInput
-) {
+): Promise<RegisterAgentResponse> {
 
   return client.post(
     `/v1/operators/${input.operatorId}/agents`,

@@ -1,3 +1,48 @@
+// src/errors/base.ts
+var Auth4AgentError = class extends Error {
+  code;
+  status;
+  constructor(message, code = "AUTH4AGENT_ERROR", status) {
+    super(message);
+    this.name = this.constructor.name;
+    this.code = code;
+    this.status = status;
+  }
+};
+
+// src/errors/transport.ts
+var TransportError = class extends Auth4AgentError {
+  constructor(message, status) {
+    super(
+      message,
+      "TRANSPORT_ERROR",
+      status
+    );
+  }
+};
+
+// src/errors/authorization.ts
+var AuthorizationError = class extends Auth4AgentError {
+  constructor(message) {
+    super(
+      message,
+      "AUTHORIZATION_ERROR",
+      403
+    );
+  }
+};
+
+// src/errors/verification.ts
+var VerificationError = class extends Auth4AgentError {
+  constructor(message) {
+    super(
+      message,
+      "VERIFICATION_ERROR",
+      401
+    );
+  }
+};
+
 // src/client/http.ts
 var HTTPClient = class {
   constructor(options) {
@@ -9,8 +54,20 @@ var HTTPClient = class {
       this.options.baseURL + path
     );
     if (!res.ok) {
-      throw new Error(
-        `GET ${path} failed`
+      const text = await res.text();
+      if (res.status === 401) {
+        throw new VerificationError(
+          text
+        );
+      }
+      if (res.status === 403) {
+        throw new AuthorizationError(
+          text
+        );
+      }
+      throw new TransportError(
+        text,
+        res.status
       );
     }
     return res.json();
@@ -28,7 +85,20 @@ var HTTPClient = class {
     );
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text);
+      if (res.status === 401) {
+        throw new VerificationError(
+          text
+        );
+      }
+      if (res.status === 403) {
+        throw new AuthorizationError(
+          text
+        );
+      }
+      throw new TransportError(
+        text,
+        res.status
+      );
     }
     return res.json();
   }
@@ -45,11 +115,95 @@ var HTTPClient = class {
     );
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(text);
+      if (res.status === 401) {
+        throw new VerificationError(
+          text
+        );
+      }
+      if (res.status === 403) {
+        throw new AuthorizationError(
+          text
+        );
+      }
+      throw new TransportError(
+        text,
+        res.status
+      );
     }
     return res.json();
   }
 };
+
+// src/validation/schemas.ts
+import { z } from "zod";
+
+// src/constants.ts
+var DID_REGEX = /^did:agent:[a-zA-Z0-9.-]+:[a-f0-9-]+$/;
+var SCOPE_REGEX = /^[a-zA-Z0-9:_-]+$/;
+
+// src/validation/schemas.ts
+var DIDSchema = z.string().regex(
+  DID_REGEX,
+  "invalid DID format"
+);
+var ScopeSchema = z.string().regex(
+  SCOPE_REGEX,
+  "invalid scope format"
+);
+var ScopeArraySchema = z.array(
+  ScopeSchema
+).min(
+  1,
+  "at least one scope required"
+);
+var AudienceSchema = z.string().min(
+  1,
+  "audience required"
+);
+var URLSchema = z.string().url(
+  "invalid server url"
+);
+var JWTSchema = z.string().regex(
+  /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/,
+  "invalid jwt"
+);
+var TTLSchema = z.string().regex(
+  /^[0-9]+(s|m|h)$/,
+  "invalid ttl"
+);
+
+// src/validation/assert.ts
+import {
+  ZodError
+} from "zod";
+
+// src/errors/protocol.ts
+var ProtocolError = class extends Auth4AgentError {
+  constructor(message) {
+    super(
+      message,
+      "PROTOCOL_ERROR"
+    );
+  }
+};
+
+// src/validation/assert.ts
+function assertValid(schema, input) {
+  try {
+    return schema.parse(
+      input
+    );
+  } catch (err) {
+    if (err instanceof ZodError) {
+      throw new ProtocolError(
+        err.issues.map(
+          (i) => i.message
+        ).join(", ")
+      );
+    }
+    throw err;
+  }
+}
 
 // src/auth/challenge.ts
 async function getChallenge(client, did) {
@@ -110,6 +264,18 @@ async function exchangeToken(client, input) {
 
 // src/auth/authenticate.ts
 async function authenticate(client, input) {
+  assertValid(
+    DIDSchema,
+    input.did
+  );
+  assertValid(
+    ScopeSchema,
+    input.scope
+  );
+  assertValid(
+    AudienceSchema,
+    input.audience
+  );
   const challenge = await getChallenge(
     client,
     input.did
@@ -167,6 +333,10 @@ async function resolveJWK(jwks, kid) {
 
 // src/jwt/verify.ts
 async function verifyJWT(client, token) {
+  assertValid(
+    JWTSchema,
+    token
+  );
   const header = decodeProtectedHeader(
     token
   );
@@ -225,6 +395,11 @@ function toBase642(input) {
   return Buffer.from(input).toString("base64");
 }
 async function registerOperator(client, input) {
+  if (input.domain.trim() === "") {
+    throw new Error(
+      "domain required"
+    );
+  }
   return client.post(
     "/v1/operators",
     {
@@ -239,13 +414,20 @@ async function registerOperator(client, input) {
 // src/operator/verify.ts
 async function getVerificationInstructions(client, operatorId) {
   return client.get(
-    `/v1/operators/${operatorId}/verify`
+    `/v1/operators/verify/${operatorId}`
   );
 }
 async function confirmOperatorVerification(client, operatorId) {
   return client.post(
-    `/v1/operators/${operatorId}/verify`,
+    `/v1/operators/verify/${operatorId}`,
     {}
+  );
+}
+
+// src/operator/resolve.ts
+async function resolveOperator(client, operatorId) {
+  return client.get(
+    `/v1/operators/${operatorId}`
   );
 }
 
@@ -275,6 +457,14 @@ async function resolveAgent(client, did) {
 
 // src/agent/scopes.ts
 async function updateAgentScopes(client, input) {
+  assertValid(
+    DIDSchema,
+    input.did
+  );
+  assertValid(
+    ScopeArraySchema,
+    input.allowedScopes
+  );
   return client.patch(
     `/v1/operators/${input.operatorId}/agents/scopes`,
     {
@@ -284,10 +474,14 @@ async function updateAgentScopes(client, input) {
   );
 }
 
-// src/index.ts
+// src/sdk.ts
 var Auth4Agent = class {
   client;
   constructor(options) {
+    assertValid(
+      URLSchema,
+      options.server
+    );
     this.client = new HTTPClient({
       baseURL: options.server
     });
@@ -307,6 +501,10 @@ var Auth4Agent = class {
     register: (input) => registerOperator(
       this.client,
       input
+    ),
+    resolve: (operatorId) => resolveOperator(
+      this.client,
+      operatorId
     ),
     verification: {
       instructions: (operatorId) => getVerificationInstructions(
@@ -335,5 +533,10 @@ var Auth4Agent = class {
   };
 };
 export {
-  Auth4Agent
+  Auth4Agent,
+  Auth4AgentError,
+  AuthorizationError,
+  ProtocolError,
+  TransportError,
+  VerificationError
 };

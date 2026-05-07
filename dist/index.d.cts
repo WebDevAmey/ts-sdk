@@ -11,17 +11,19 @@ declare class HTTPClient {
     patch<T>(path: string, body: unknown): Promise<T>;
 }
 
-interface UpdateScopesInput {
-    operatorId: string;
+interface AuthenticateInput {
     did: string;
-    allowedScopes: string[];
+    seed: Uint8Array;
+    scope: string;
+    audience: string;
+    ttl?: string;
 }
-interface UpdateScopesResponse {
-    updated: boolean;
-    did: string;
-    allowed_scopes: string[];
+interface AuthenticateResponse {
+    token: string;
+    token_type: string;
+    expires_at: string;
 }
-declare function updateAgentScopes(client: HTTPClient, input: UpdateScopesInput): Promise<UpdateScopesResponse>;
+declare function authenticate(client: HTTPClient, input: AuthenticateInput): Promise<AuthenticateResponse>;
 
 interface DIDDocument {
     id: string;
@@ -39,6 +41,8 @@ interface DIDIdentity {
     didDocument: DIDDocument;
 }
 
+declare function createIdentity(domain: string): Promise<DIDIdentity>;
+
 interface RegisterOperatorInput {
     domain: string;
     identity: DIDIdentity;
@@ -50,28 +54,59 @@ interface RegisterOperatorResponse {
 }
 declare function registerOperator(client: HTTPClient, input: RegisterOperatorInput): Promise<RegisterOperatorResponse>;
 
-interface TokenResponse {
-    token: string;
-    token_type: string;
-    expires_at: string;
-}
-
-interface AuthenticateInput {
-    did: string;
-    seed: Uint8Array;
-    scope: string;
-    audience: string;
-    ttl?: string;
-}
-declare function authenticate(client: HTTPClient, input: AuthenticateInput): Promise<TokenResponse>;
-
-declare function createIdentity(domain: string): Promise<DIDIdentity>;
-
 interface RegisterAgentInput {
     operatorId: string;
     identity: DIDIdentity;
 }
-declare function registerAgent(client: HTTPClient, input: RegisterAgentInput): Promise<unknown>;
+interface RegisterAgentResponse {
+    id: string;
+    operator_id: string;
+    did: string;
+    agent_public_key: string;
+    status: string;
+    created_at: string;
+    updated_at: string;
+    allowed_scopes: string[];
+}
+declare function registerAgent(client: HTTPClient, input: RegisterAgentInput): Promise<RegisterAgentResponse>;
+
+interface UpdateScopesInput {
+    operatorId: string;
+    did: string;
+    allowedScopes: string[];
+}
+interface UpdateScopesResponse {
+    updated: boolean;
+    did: string;
+    allowed_scopes: string[];
+}
+declare function updateAgentScopes(client: HTTPClient, input: UpdateScopesInput): Promise<UpdateScopesResponse>;
+
+interface Auth4AgentOptions {
+    server: string;
+}
+declare class Auth4Agent {
+    private client;
+    constructor(options: Auth4AgentOptions);
+    identity: {
+        create: typeof createIdentity;
+    };
+    authenticate: (input: Parameters<typeof authenticate>[1]) => Promise<AuthenticateResponse>;
+    verify: (token: string) => Promise<jose.JWTVerifyResult<jose.JWTPayload>>;
+    operator: {
+        register: (input: Parameters<typeof registerOperator>[1]) => Promise<RegisterOperatorResponse>;
+        resolve: (operatorId: string) => Promise<ResolveOperatorResponse>;
+        verification: {
+            instructions: (operatorId: string) => Promise<unknown>;
+            confirm: (operatorId: string) => Promise<unknown>;
+        };
+    };
+    agent: {
+        register: (input: Parameters<typeof registerAgent>[1]) => Promise<RegisterAgentResponse>;
+        resolve: (did: string) => Promise<unknown>;
+        updateScopes: (input: Parameters<typeof updateAgentScopes>[1]) => Promise<UpdateScopesResponse>;
+    };
+}
 
 interface JWK {
     kty: string;
@@ -81,11 +116,8 @@ interface JWK {
     kid: string;
     x: string;
 }
-interface JWKS {
-    keys: JWK[];
-}
 
-interface Auth4AgentJWT {
+interface JWTClaims {
     iss: string;
     sub: string;
     aud: string[];
@@ -96,29 +128,35 @@ interface Auth4AgentJWT {
     operator_id: string;
 }
 
-interface Auth4AgentOptions {
-    server: string;
-}
-declare class Auth4Agent {
-    client: HTTPClient;
-    constructor(options: Auth4AgentOptions);
-    identity: {
-        create: typeof createIdentity;
-    };
-    authenticate: (input: Parameters<typeof authenticate>[1]) => Promise<TokenResponse>;
-    verify: (token: string) => Promise<jose.JWTVerifyResult<jose.JWTPayload>>;
-    operator: {
-        register: (input: Parameters<typeof registerOperator>[1]) => Promise<RegisterOperatorResponse>;
-        verification: {
-            instructions: (operatorId: string) => Promise<unknown>;
-            confirm: (operatorId: string) => Promise<unknown>;
-        };
-    };
-    agent: {
-        register: (input: Parameters<typeof registerAgent>[1]) => Promise<unknown>;
-        resolve: (did: string) => Promise<unknown>;
-        updateScopes: (input: Parameters<typeof updateAgentScopes>[1]) => Promise<UpdateScopesResponse>;
-    };
+interface ResolveOperatorResponse {
+    id: string;
+    domain: string;
+    status: string;
+    domain_verified_at: string | null;
+    created_at: string;
+    updated_at: string;
 }
 
-export { Auth4Agent, type Auth4AgentJWT, type Auth4AgentOptions, type DIDDocument, type DIDIdentity, type JWK, type JWKS };
+declare class Auth4AgentError extends Error {
+    code: string;
+    status?: number;
+    constructor(message: string, code?: string, status?: number);
+}
+
+declare class ProtocolError extends Auth4AgentError {
+    constructor(message: string);
+}
+
+declare class VerificationError extends Auth4AgentError {
+    constructor(message: string);
+}
+
+declare class AuthorizationError extends Auth4AgentError {
+    constructor(message: string);
+}
+
+declare class TransportError extends Auth4AgentError {
+    constructor(message: string, status?: number);
+}
+
+export { Auth4Agent, Auth4AgentError, type Auth4AgentOptions, type AuthenticateInput, type AuthenticateResponse, AuthorizationError, type DIDIdentity, type JWK, type JWTClaims, ProtocolError, type RegisterAgentInput, type RegisterAgentResponse, type RegisterOperatorInput, type RegisterOperatorResponse, type ResolveOperatorResponse, TransportError, type UpdateScopesInput, type UpdateScopesResponse, VerificationError };
