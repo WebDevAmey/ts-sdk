@@ -4,3 +4,8 @@ src/
 *.log
 *.tsbuildinfo
 .env
+images/
+README.md
+SETUP.md
+TEST.md
+PRD.md
