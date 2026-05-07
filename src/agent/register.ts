@@ -2,27 +2,29 @@ import type {
   DIDIdentity
 } from "../types/did"
 
-import {
-  exportRawPublicKey
-} from "../crypto/ed25519"
-
 import { HTTPClient }
 from "../client/http"
 
 export interface RegisterAgentInput {
+
   operatorId: string
+
   identity: DIDIdentity
+}
+
+function toBase64(
+  input: Uint8Array
+): string {
+
+  return Buffer
+    .from(input)
+    .toString("base64")
 }
 
 export async function registerAgent(
   client: HTTPClient,
   input: RegisterAgentInput
 ) {
-
-  const rawKey =
-    await exportRawPublicKey(
-      input.identity.publicKey as CryptoKey
-    )
 
   return client.post(
     `/v1/operators/${input.operatorId}/agents`,
@@ -34,7 +36,10 @@ export async function registerAgent(
         input.identity.didDocument,
 
       agent_public_key:
-        rawKey
+        toBase64(
+          input.identity
+            .publicKey
+        )
     }
   )
 }

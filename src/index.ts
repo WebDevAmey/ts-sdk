@@ -28,6 +28,14 @@ import {
 import {
     resolveAgent
 } from "./agent/resolve"
+
+import {
+    updateAgentScopes
+} from "./agent/scopes"
+import {
+    resolveOperator
+} from "./operator/resolve"
+
 export interface Auth4AgentOptions {
     server: string
 }
@@ -79,7 +87,13 @@ export class Auth4Agent {
                 this.client,
                 input
             ),
-
+        resolve: (
+            operatorId: string
+        ) =>
+            resolveOperator(
+                this.client,
+                operatorId
+            ),
         verification: {
 
             instructions: (
@@ -117,7 +131,16 @@ export class Auth4Agent {
             resolveAgent(
                 this.client,
                 did
-            )
+            ),
+        updateScopes: (
+            input: Parameters<
+                typeof updateAgentScopes
+            >[1]
+        ) =>
+            updateAgentScopes(
+                this.client,
+                input
+            ),
     }
 }
 

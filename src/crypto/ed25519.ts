@@ -1,53 +1,56 @@
-import {
-  exportJWK,
-  generateKeyPair
-} from "jose"
+import * as ed
+from "@noble/ed25519"
+import { sha512 } from "@noble/hashes/sha2.js"
 
-export async function generateEd25519Keypair() {
+// import { sha512 }
+// from "@noble/hashes/sha512"
 
-  const {
-    publicKey,
-    privateKey
-  } = await generateKeyPair(
-    "EdDSA"
-  )
+ed.hashes.sha512 = sha512
+
+export interface GeneratedKeypair {
+
+  seed: Uint8Array
+
+  publicKey: Uint8Array
+}
+
+export async function generateEd25519Keypair():
+Promise<GeneratedKeypair> {
+
+  const seed =
+    ed.utils.randomSecretKey()
+
+  const publicKey =
+    await ed.getPublicKey(
+      seed
+    )
 
   return {
-    publicKey,
-    privateKey
+    seed,
+    publicKey
   }
 }
 
-function base64urlToBase64(
-  input: string
-): string {
+export async function signBytes(
+  message: Uint8Array,
+  seed: Uint8Array
+): Promise<Uint8Array> {
 
-  let output =
-    input
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-
-  while (output.length % 4) {
-    output += "="
-  }
-
-  return output
+  return ed.sign(
+    message,
+    seed
+  )
 }
 
-export async function exportRawPublicKey(
-  key: CryptoKey
-): Promise<string> {
+export async function verifyBytes(
+  signature: Uint8Array,
+  message: Uint8Array,
+  publicKey: Uint8Array
+): Promise<boolean> {
 
-  const jwk =
-    await exportJWK(key)
-
-  if (!jwk.x) {
-    throw new Error(
-      "missing jwk x"
-    )
-  }
-
-  return base64urlToBase64(
-    jwk.x
+  return ed.verify(
+    signature,
+    message,
+    publicKey
   )
 }

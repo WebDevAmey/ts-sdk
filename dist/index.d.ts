@@ -1,5 +1,4 @@
 import * as jose from 'jose';
-import { KeyLike } from 'jose';
 
 interface HTTPClientOptions {
     baseURL: string;
@@ -12,9 +11,37 @@ declare class HTTPClient {
     patch<T>(path: string, body: unknown): Promise<T>;
 }
 
+interface UpdateScopesInput {
+    operatorId: string;
+    did: string;
+    allowedScopes: string[];
+}
+interface UpdateScopesResponse {
+    updated: boolean;
+    did: string;
+    allowed_scopes: string[];
+}
+declare function updateAgentScopes(client: HTTPClient, input: UpdateScopesInput): Promise<UpdateScopesResponse>;
+
+interface DIDDocument {
+    id: string;
+    verificationMethod: {
+        id: string;
+        type: string;
+        controller: string;
+        publicKeyBase64: string;
+    }[];
+}
+interface DIDIdentity {
+    did: string;
+    seed: Uint8Array;
+    publicKey: Uint8Array;
+    didDocument: DIDDocument;
+}
+
 interface RegisterOperatorInput {
     domain: string;
-    publicKey: KeyLike;
+    identity: DIDIdentity;
 }
 interface RegisterOperatorResponse {
     id: string;
@@ -31,19 +58,12 @@ interface TokenResponse {
 
 interface AuthenticateInput {
     did: string;
-    privateKey: KeyLike;
+    seed: Uint8Array;
     scope: string;
     audience: string;
     ttl?: string;
 }
 declare function authenticate(client: HTTPClient, input: AuthenticateInput): Promise<TokenResponse>;
-
-interface DIDIdentity {
-    did: string;
-    publicKey: KeyLike;
-    privateKey: KeyLike;
-    didDocument: Record<string, unknown>;
-}
 
 declare function createIdentity(domain: string): Promise<DIDIdentity>;
 
@@ -97,7 +117,8 @@ declare class Auth4Agent {
     agent: {
         register: (input: Parameters<typeof registerAgent>[1]) => Promise<unknown>;
         resolve: (did: string) => Promise<unknown>;
+        updateScopes: (input: Parameters<typeof updateAgentScopes>[1]) => Promise<UpdateScopesResponse>;
     };
 }
 
-export { Auth4Agent, type Auth4AgentJWT, type Auth4AgentOptions, type DIDIdentity, type JWK, type JWKS };
+export { Auth4Agent, type Auth4AgentJWT, type Auth4AgentOptions, type DIDDocument, type DIDIdentity, type JWK, type JWKS };

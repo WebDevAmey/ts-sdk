@@ -1,13 +1,26 @@
-import type { KeyLike } from "jose"
+export interface DIDDocument {
+
+  id: string
+
+  verificationMethod: {
+    id: string
+
+    type: string
+
+    controller: string
+
+    publicKeyBase64: string
+
+  }[]
+}
 
 export interface DIDIdentity {
+
   did: string
 
-  publicKey: KeyLike
-  privateKey: KeyLike
+  seed: Uint8Array
 
-  didDocument: Record<
-    string,
-    unknown
-  >
+  publicKey: Uint8Array
+
+  didDocument: DIDDocument
 }

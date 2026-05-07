@@ -61,15 +61,35 @@ async function getChallenge(client, did) {
   );
 }
 
+// src/crypto/ed25519.ts
+import * as ed from "@noble/ed25519";
+import { sha512 } from "@noble/hashes/sha2.js";
+ed.hashes.sha512 = sha512;
+async function generateEd25519Keypair() {
+  const seed = ed.utils.randomSecretKey();
+  const publicKey = await ed.getPublicKey(
+    seed
+  );
+  return {
+    seed,
+    publicKey
+  };
+}
+async function signBytes(message, seed) {
+  return ed.sign(
+    message,
+    seed
+  );
+}
+
 // src/auth/sign.ts
-import {
-  CompactSign
-} from "jose";
-async function signChallenge(challenge, privateKey) {
-  const payload = new TextEncoder().encode(challenge);
-  return new CompactSign(payload).setProtectedHeader({
-    alg: "EdDSA"
-  }).sign(privateKey);
+async function signChallenge(challenge, nonce, seed) {
+  const message = `auth4agents-challenge:${challenge}:${nonce}`;
+  const signature = await signBytes(
+    new TextEncoder().encode(message),
+    seed
+  );
+  return Buffer.from(signature).toString("base64");
 }
 
 // src/auth/token.ts
@@ -96,7 +116,8 @@ async function authenticate(client, input) {
   );
   const signature = await signChallenge(
     challenge.challenge,
-    input.privateKey
+    challenge.nonce,
+    input.seed
   );
   return exchangeToken(
     client,
@@ -170,77 +191,47 @@ async function verifyJWT(client, token) {
 
 // src/did/create.ts
 import { randomUUID } from "crypto";
-
-// src/crypto/ed25519.ts
-import {
-  exportJWK,
-  generateKeyPair
-} from "jose";
-async function generateEd25519Keypair() {
-  const {
-    publicKey,
-    privateKey
-  } = await generateKeyPair(
-    "EdDSA"
-  );
-  return {
-    publicKey,
-    privateKey
-  };
+function toBase64(input) {
+  return Buffer.from(input).toString("base64");
 }
-function base64urlToBase64(input) {
-  let output = input.replace(/-/g, "+").replace(/_/g, "/");
-  while (output.length % 4) {
-    output += "=";
-  }
-  return output;
-}
-async function exportRawPublicKey(key) {
-  const jwk = await exportJWK(key);
-  if (!jwk.x) {
-    throw new Error(
-      "missing jwk x"
-    );
-  }
-  return base64urlToBase64(
-    jwk.x
-  );
-}
-
-// src/did/create.ts
 async function createIdentity(domain) {
   const {
-    publicKey,
-    privateKey
+    seed,
+    publicKey
   } = await generateEd25519Keypair();
-  const did = `did:agent:${domain}:${randomUUID()}`;
+  const id = randomUUID();
+  const did = `did:agent:${domain}:${id}`;
+  const didDocument = {
+    id: did,
+    verificationMethod: [
+      {
+        id: `${did}#key-1`,
+        type: "Ed25519VerificationKey2020",
+        controller: did,
+        publicKeyBase64: toBase64(publicKey)
+      }
+    ]
+  };
   return {
     did,
+    seed,
     publicKey,
-    privateKey,
-    didDocument: {
-      id: did,
-      verificationMethod: [
-        {
-          id: `${did}#key-1`,
-          type: "Ed25519VerificationKey2020",
-          controller: did
-        }
-      ]
-    }
+    didDocument
   };
 }
 
 // src/operator/register.ts
+function toBase642(input) {
+  return Buffer.from(input).toString("base64");
+}
 async function registerOperator(client, input) {
-  const rawKey = await exportRawPublicKey(
-    input.publicKey
-  );
   return client.post(
     "/v1/operators",
     {
       domain: input.domain,
-      root_public_key: rawKey
+      root_public_key: toBase642(
+        input.identity.publicKey
+      )
     }
   );
 }
@@ -259,16 +250,18 @@ async function confirmOperatorVerification(client, operatorId) {
 }
 
 // src/agent/register.ts
+function toBase643(input) {
+  return Buffer.from(input).toString("base64");
+}
 async function registerAgent(client, input) {
-  const rawKey = await exportRawPublicKey(
-    input.identity.publicKey
-  );
   return client.post(
     `/v1/operators/${input.operatorId}/agents`,
     {
       did: input.identity.did,
       did_document: input.identity.didDocument,
-      agent_public_key: rawKey
+      agent_public_key: toBase643(
+        input.identity.publicKey
+      )
     }
   );
 }
@@ -277,6 +270,17 @@ async function registerAgent(client, input) {
 async function resolveAgent(client, did) {
   return client.get(
     `/v1/agent/${encodeURIComponent(did)}`
+  );
+}
+
+// src/agent/scopes.ts
+async function updateAgentScopes(client, input) {
+  return client.patch(
+    `/v1/operators/${input.operatorId}/agents/scopes`,
+    {
+      did: input.did,
+      allowed_scopes: input.allowedScopes
+    }
   );
 }
 
@@ -323,6 +327,10 @@ var Auth4Agent = class {
     resolve: (did) => resolveAgent(
       this.client,
       did
+    ),
+    updateScopes: (input) => updateAgentScopes(
+      this.client,
+      input
     )
   };
 };

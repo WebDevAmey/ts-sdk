@@ -20,8 +20,7 @@ from "../client/http"
 export interface AuthenticateInput {
   did: string
 
-  privateKey: KeyLike
-
+seed: Uint8Array
   scope: string
   audience: string
 
@@ -39,11 +38,12 @@ export async function authenticate(
       input.did
     )
 
-  const signature =
-    await signChallenge(
-      challenge.challenge,
-      input.privateKey
-    )
+const signature =
+  await signChallenge(
+    challenge.challenge,
+    challenge.nonce,
+    input.seed
+  )
 
   return exchangeToken(
     client,

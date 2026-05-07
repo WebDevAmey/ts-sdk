@@ -7,7 +7,7 @@ export async function getVerificationInstructions(
 ) {
 
   return client.get(
-    `/v1/operators/${operatorId}/verify`
+    `/v1/operators/verify/${operatorId}`
   )
 }
 
@@ -17,7 +17,7 @@ export async function confirmOperatorVerification(
 ) {
 
   return client.post(
-    `/v1/operators/${operatorId}/verify`,
+    `/v1/operators/verify/${operatorId}`,
     {}
   )
 }

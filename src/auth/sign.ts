@@ -1,23 +1,26 @@
 import {
-  CompactSign
-} from "jose"
-
-import type {
-  KeyLike
-} from "jose"
+  signBytes
+} from "../crypto/ed25519"
 
 export async function signChallenge(
   challenge: string,
-  privateKey: KeyLike
+  nonce: string,
+  seed: Uint8Array
 ): Promise<string> {
 
-  const payload =
-    new TextEncoder()
-      .encode(challenge)
+  const message =
+    `auth4agents-challenge:${challenge}:${nonce}`
 
-  return new CompactSign(payload)
-    .setProtectedHeader({
-      alg: "EdDSA"
-    })
-    .sign(privateKey)
+  const signature =
+    await signBytes(
+      new TextEncoder()
+        .encode(message),
+
+      seed
+    )
+
+
+  return Buffer
+    .from(signature)
+    .toString("base64")
 }

@@ -1,34 +1,39 @@
 import type {
-  KeyLike
-} from "jose"
-
-import {
-  exportRawPublicKey
-} from "../crypto/ed25519"
+  DIDIdentity
+} from "../types/did"
 
 import { HTTPClient }
 from "../client/http"
 
 export interface RegisterOperatorInput {
+
   domain: string
-  publicKey: KeyLike
+
+  identity: DIDIdentity
 }
 
 export interface RegisterOperatorResponse {
+
   id: string
+
   domain: string
+
   status: string
+}
+
+function toBase64(
+  input: Uint8Array
+): string {
+
+  return Buffer
+    .from(input)
+    .toString("base64")
 }
 
 export async function registerOperator(
   client: HTTPClient,
   input: RegisterOperatorInput
 ): Promise<RegisterOperatorResponse> {
-
-  const rawKey =
-    await exportRawPublicKey(
-      input.publicKey as CryptoKey
-    )
 
   return client.post(
     "/v1/operators",
@@ -37,7 +42,10 @@ export async function registerOperator(
         input.domain,
 
       root_public_key:
-        rawKey
+        toBase64(
+          input.identity
+            .publicKey
+        )
     }
   )
 }
