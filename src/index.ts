@@ -47,3 +47,9 @@ export * from "./errors/protocol"
 export * from "./errors/verification"
 export * from "./errors/authorization"
 export * from "./errors/transport"
+
+export { saveSeed, loadSeed } from "./seed-store.js";
+export { TokenManager } from "./token-manager.js";
+export type { TokenManagerOptions, AuthFn } from "./token-manager.js";
+export { isValidScope, parseScope, scopeCovers, isScopeSatisfied, validateScopes, ScopeError } from "./scope.js";
+export type { ParsedScope } from "./scope.js";
